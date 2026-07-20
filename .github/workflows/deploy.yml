@@ -48,9 +48,12 @@ jobs:
               echo ".env file already exists."
             fi
 
-            # Khởi chạy Docker Compose
+            # Khởi chạy Docker Compose bằng cách tải trực tiếp image đã được build sẵn (tránh tốn RAM VPS để build từ đầu)
+            echo "Pulling pre-built docker image..."
+            docker compose -f docker-compose.yml -f docker-compose.postgres.yml pull goclaw
+            
             echo "Starting Docker Compose services..."
-            docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+            docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
             
             echo "Checking status of running containers..."
             docker compose ps

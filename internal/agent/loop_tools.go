@@ -97,6 +97,7 @@ func (l *Loop) processToolResult(
 		mediaRoots := append([]string{
 			tools.ToolWorkspaceFromCtx(ctx),
 			tools.ToolTeamWorkspaceFromCtx(ctx),
+			filepath.Join(l.dataDir, l.id),
 		}, l.tenantAllowedPaths...)
 		for i, mf := range result.Media {
 			cleaned, ok := confineToAnyRoot(mf.Path, mediaRoots)

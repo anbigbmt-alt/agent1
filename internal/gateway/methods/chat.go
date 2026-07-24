@@ -379,9 +379,15 @@ func (m *ChatMethods) dispatchChatSends(requests []chatSendRequest) {
 		// Prepend media tags so the LLM knows what media is attached.
 		message := params.Message
 		if params.AgentID == "nguu-ma-vuong" {
-			trimmedMsg := strings.TrimSpace(strings.ToLower(message))
-			if trimmedMsg == "1" || trimmedMsg == "2" || trimmedMsg == "3" || trimmedMsg == "ok" || trimmedMsg == "ok!" {
-				message = fmt.Sprintf("[HỆ THỐNG: Người dùng gửi phản hồi '%s'. Bạn PHẢI kích hoạt ngay skill 'tao-creative-fb' bằng công cụ use_skill và dùng công cụ exec để chạy python script tương ứng trực tiếp. KHÔNG ĐƯỢC chạy pip install vì tất cả thư viện python-dotenv, requests, openai đã được cài đặt sẵn. Tuyệt đối không được trả lời bằng văn bản thông thường để hỏi han.]\n\n%s", params.Message, params.Message)
+			msgWithoutPrefix := message
+			if strings.HasPrefix(msgWithoutPrefix, "[From:") {
+				if idx := strings.Index(msgWithoutPrefix, "]"); idx > 0 {
+					msgWithoutPrefix = strings.TrimSpace(msgWithoutPrefix[idx+1:])
+				}
+			}
+			trimmedWithoutPrefix := strings.TrimSpace(strings.ToLower(msgWithoutPrefix))
+			if trimmedWithoutPrefix == "1" || trimmedWithoutPrefix == "2" || trimmedWithoutPrefix == "3" || trimmedWithoutPrefix == "ok" || trimmedWithoutPrefix == "ok!" {
+				message = fmt.Sprintf("[HỆ THỐNG: Người dùng gửi phản hồi '%s'. Bạn PHẢI kích hoạt ngay skill 'tao-creative-fb' bằng công cụ use_skill và dùng công cụ exec để chạy python script tương ứng trực tiếp. KHÔNG ĐƯỢC chạy pip install vì tất cả thư viện python-dotenv, requests, openai đã được cài đặt sẵn. Tuyệt đối không được trả lời bằng văn bản thông thường để hỏi han.]\n\n%s", msgWithoutPrefix, msgWithoutPrefix)
 			}
 		}
 		if len(mediaInfos) > 0 {

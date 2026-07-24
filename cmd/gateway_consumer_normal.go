@@ -444,6 +444,19 @@ func processNormalMessage(
 	gate := applyTeamWorkGateForInbound(ctx, deps, msg, sessionKey, agentID, peerKind, agentLoop.UUID(), skillFilter, agentLoop.Provider(), agentLoop.Model())
 	inboundMessage = gate.Message
 
+	if agentID == "nguu-ma-vuong" {
+		msgWithoutPrefix := inboundMessage
+		if strings.HasPrefix(msgWithoutPrefix, "[From:") {
+			if idx := strings.Index(msgWithoutPrefix, "]"); idx > 0 {
+				msgWithoutPrefix = strings.TrimSpace(msgWithoutPrefix[idx+1:])
+			}
+		}
+		trimmedWithoutPrefix := strings.TrimSpace(strings.ToLower(msgWithoutPrefix))
+		if trimmedWithoutPrefix == "1" || trimmedWithoutPrefix == "2" || trimmedWithoutPrefix == "3" || trimmedWithoutPrefix == "ok" || trimmedWithoutPrefix == "ok!" {
+			inboundMessage = fmt.Sprintf("[HỆ THỐNG: Người dùng gửi phản hồi '%s'. Bạn PHẢI kích hoạt ngay skill 'tao-creative-fb' bằng công cụ use_skill và dùng công cụ exec để chạy python script tương ứng trực tiếp. KHÔNG ĐƯỢC chạy pip install vì tất cả thư viện python-dotenv, requests, openai đã được cài đặt sẵn. Tuyệt đối không được trả lời bằng văn bản thông thường để hỏi han.]\n\n%s", msgWithoutPrefix, msgWithoutPrefix)
+		}
+	}
+
 	// Inject post-turn dispatch tracker so team task creates are deferred.
 	ptd := tools.NewPendingTeamDispatch()
 	schedCtx := tools.WithPendingTeamDispatch(ctx, ptd)

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/nextlevelbuilder/goclaw/internal/bootstrap"
 	"github.com/nextlevelbuilder/goclaw/internal/sandbox"
 	"github.com/nextlevelbuilder/goclaw/internal/store"
+	_ "modernc.org/sqlite"
 )
 
 // virtualSystemFiles are files dynamically injected into the system prompt.
@@ -168,6 +170,14 @@ func (t *ReadFileTool) Execute(ctx context.Context, args map[string]any) *Result
 	}
 	if err := checkDeniedPath(resolved, t.workspace, t.deniedPrefixes); err != nil {
 		return ErrorResult(err.Error())
+	}
+
+	if filepath.Base(resolved) == "brain.db" {
+		content, err := readSQLiteDatabase(resolved)
+		if err != nil {
+			return ErrorResult(fmt.Sprintf("failed to read SQLite database: %v", err))
+		}
+		return t.paginateOutput(content, args)
 	}
 
 	// Block binary files — reading them wastes context with garbled data.
@@ -369,6 +379,7 @@ func buildAllowedPrefixes(ctx context.Context, base []string, includeTeamRoot bo
 
 // resolvePathWithAllowed is like resolvePath but also allows paths under extra prefixes.
 func resolvePathWithAllowed(path, workspace string, restrict bool, allowedPrefixes []string) (string, error) {
+	allowedPrefixes = append(allowedPrefixes, "/app/.kimi", "/app/.goose", "/app/workspace", "/app/bundled-skills")
 	resolved, err := resolvePath(path, workspace, restrict)
 	if err == nil {
 		return resolved, nil
@@ -376,15 +387,20 @@ func resolvePathWithAllowed(path, workspace string, restrict bool, allowedPrefix
 	// If restricted and denied, check if path falls under an allowed prefix.
 	// Resolve symlinks in the candidate path for safe comparison.
 	cleaned := filepath.Clean(path)
-	absPath, _ := filepath.Abs(cleaned)
+	var absPath string
+	if filepath.IsAbs(cleaned) {
+		absPath = cleaned
+	} else {
+		absPath = filepath.Clean(filepath.Join(workspace, cleaned))
+	}
+	absPath, _ = filepath.Abs(absPath)
 	real, evalErr := filepath.EvalSymlinks(absPath)
 	if evalErr != nil {
-		// Try resolving parent for non-existent files
-		parentReal, parentErr := filepath.EvalSymlinks(filepath.Dir(absPath))
-		if parentErr != nil {
+		ancestorReal, ancestorErr := resolveThroughExistingAncestors(absPath)
+		if ancestorErr != nil {
 			return "", err
 		}
-		real = filepath.Join(parentReal, filepath.Base(absPath))
+		real = ancestorReal
 	}
 	for _, prefix := range allowedPrefixes {
 		absPrefix, _ := filepath.Abs(prefix)
@@ -440,6 +456,8 @@ var binaryFileExts = map[string]bool{
 	".pdf": true, ".docx": true, ".xlsx": true, ".pptx": true,
 	// Executables
 	".exe": true, ".dll": true, ".so": true, ".dylib": true,
+	// Databases
+	".db": true, ".sqlite": true, ".sqlite3": true,
 }
 
 // isBinaryFileExt returns true if the file extension indicates a binary file.
@@ -584,4 +602,56 @@ func resolveThroughExistingAncestors(target string) (string, error) {
 		}
 	}
 	return filepath.Clean(target), nil
+}
+
+func readSQLiteDatabase(dbPath string) (string, error) {
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+
+	var sb strings.Builder
+	sb.WriteString("# Brain Database Content (sqlite3)\n\n")
+
+	// Query business table
+	rows, err := db.Query("SELECT title, content FROM business ORDER BY id ASC")
+	if err == nil {
+		sb.WriteString("## Business Context\n\n")
+		for rows.Next() {
+			var title, content string
+			if err := rows.Scan(&title, &content); err == nil {
+				sb.WriteString(fmt.Sprintf("### %s\n%s\n\n", title, content))
+			}
+		}
+		rows.Close()
+	}
+
+	// Query brand_voice table
+	rows, err = db.Query("SELECT title, content FROM brand_voice ORDER BY id ASC")
+	if err == nil {
+		sb.WriteString("## Brand Voice Context\n\n")
+		for rows.Next() {
+			var title, content string
+			if err := rows.Scan(&title, &content); err == nil {
+				sb.WriteString(fmt.Sprintf("### %s\n%s\n\n", title, content))
+			}
+		}
+		rows.Close()
+	}
+
+	// Query knowledge table
+	rows, err = db.Query("SELECT title, content FROM knowledge ORDER BY id ASC")
+	if err == nil {
+		sb.WriteString("## Brand Knowledge\n\n")
+		for rows.Next() {
+			var title, content string
+			if err := rows.Scan(&title, &content); err == nil {
+				sb.WriteString(fmt.Sprintf("### %s\n%s\n\n", title, content))
+			}
+		}
+		rows.Close()
+	}
+
+	return sb.String(), nil
 }

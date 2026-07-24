@@ -43,6 +43,15 @@ func (m *Manager) dispatchOutbound(ctx context.Context) {
 
 			m.mu.RLock()
 			channel, exists := m.channels[msg.Channel]
+			if !exists {
+				for _, ch := range m.channels {
+					if ch.Type() == msg.Channel {
+						channel = ch
+						exists = true
+						break
+					}
+				}
+			}
 			m.mu.RUnlock()
 
 			if !exists {

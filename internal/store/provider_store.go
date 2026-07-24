@@ -212,6 +212,20 @@ func ParseThinkingEnabled(settings json.RawMessage) *bool {
 	return s.ThinkingEnabled
 }
 
+// ParseImageGenerationEnabled extracts the provider-level override for image generation capability.
+func ParseImageGenerationEnabled(settings json.RawMessage) *bool {
+	if len(settings) == 0 {
+		return nil
+	}
+	var s struct {
+		ImageGeneration *bool `json:"image_generation"`
+	}
+	if json.Unmarshal(settings, &s) != nil {
+		return nil
+	}
+	return s.ImageGeneration
+}
+
 // ParseChatGPTOAuthProviderSettings extracts provider-level Codex pool defaults from settings JSONB.
 func ParseChatGPTOAuthProviderSettings(settings json.RawMessage) *ChatGPTOAuthProviderSettings {
 	if len(settings) == 0 {

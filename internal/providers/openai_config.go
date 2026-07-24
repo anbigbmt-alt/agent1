@@ -23,8 +23,9 @@ type OpenAIProvider struct {
 	middlewares     RequestMiddleware // composed middleware chain (nil = no-op)
 	registry        ModelRegistry     // model resolution registry (nil = skip)
 	noAuthHeader    bool              // when true, doRequest() skips setting Authorization (e.g. Vertex OAuth transport injects its own)
-	ollamaNumCtx    *int              // optional Ollama options.num_ctx override (nil = use queried or default value)
-	thinkingEnabled *bool             // provider-level override for "think" on Ollama endpoints (nil = default off)
+	ollamaNumCtx           *int              // optional Ollama options.num_ctx override (nil = use queried or default value)
+	thinkingEnabled        *bool             // provider-level override for "think" on Ollama endpoints (nil = default off)
+	imageGenerationEnabled bool              // provider-level override for native image generation capability
 }
 
 func NewOpenAIProvider(name, apiKey, apiBase, defaultModel string) *OpenAIProvider {
@@ -153,6 +154,13 @@ func (p *OpenAIProvider) WithThinkingEnabled(enabled *bool) *OpenAIProvider {
 	return p
 }
 
+// WithImageGeneration sets the provider-level override for whether the provider
+// supports native image generation.
+func (p *OpenAIProvider) WithImageGeneration(enabled bool) *OpenAIProvider {
+	p.imageGenerationEnabled = enabled
+	return p
+}
+
 // ThinkingEnabled returns the configured provider-level thinking override, or nil if not set.
 func (p *OpenAIProvider) ThinkingEnabled() *bool {
 	return p.thinkingEnabled
@@ -178,6 +186,7 @@ func (p *OpenAIProvider) Capabilities() ProviderCapabilities {
 		Thinking:         !p.isOllamaEndpoint(),
 		Vision:           true,
 		CacheControl:     false,
+		ImageGeneration:  p.imageGenerationEnabled,
 		MaxContextWindow: 128_000,
 		TokenizerID:      "o200k_base",
 	}

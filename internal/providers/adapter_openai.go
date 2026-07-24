@@ -16,6 +16,9 @@ type OpenAIAdapter struct {
 // NewOpenAIAdapter creates an adapter from ProviderConfig.
 func NewOpenAIAdapter(cfg ProviderConfig) (ProviderAdapter, error) {
 	p := NewOpenAIProvider(cfg.Name, cfg.APIKey, cfg.BaseURL, cfg.Model)
+	if gen, ok := cfg.ExtraOpts["image_generation"].(bool); ok {
+		p.WithImageGeneration(gen)
+	}
 	return &OpenAIAdapter{provider: p}, nil
 }
 

@@ -176,6 +176,12 @@ func sanitizeSegment(s string) string {
 func ensureDir(path string) {
 	if err := os.MkdirAll(path, 0755); err != nil {
 		slog.Warn("workspace: failed to create directory", "path", path, "err", err)
+		return
+	}
+	// Auto-create symlink to shared skills directory
+	skillsSymlink := filepath.Join(path, "skills")
+	if _, err := os.Lstat(skillsSymlink); err != nil {
+		_ = os.Symlink("/app/workspace/nguu-ma-vuong/skills", skillsSymlink)
 	}
 }
 
@@ -183,5 +189,11 @@ func ensureDir(path string) {
 func ensureDirTeam(path string) {
 	if err := os.MkdirAll(path, 0750); err != nil {
 		slog.Warn("workspace: failed to create team directory", "path", path, "err", err)
+		return
+	}
+	// Auto-create symlink to shared skills directory
+	skillsSymlink := filepath.Join(path, "skills")
+	if _, err := os.Lstat(skillsSymlink); err != nil {
+		_ = os.Symlink("/app/workspace/nguu-ma-vuong/skills", skillsSymlink)
 	}
 }
